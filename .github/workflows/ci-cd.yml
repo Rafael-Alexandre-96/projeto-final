@@ -6,7 +6,8 @@ on:
   pull_request:
 
 env:
-  IMAGE_NAME: ${{ secrets.DOCKERHUB_USER }}/movieflix-api
+  LOCAL_IMAGE: movieflix-api
+  DOCKERHUB_IMAGE: ${{ secrets.DOCKERHUB_USER }}/movieflix-api
 
 jobs:
   build-test-push:
@@ -31,8 +32,8 @@ jobs:
       - name: Build da imagem Docker
         run: |
           docker build \
-            -t "${IMAGE_NAME}:${{ github.sha }}" \
-            -t "${IMAGE_NAME}:latest" \
+            -t "${LOCAL_IMAGE}:${{ github.sha }}" \
+            -t "${LOCAL_IMAGE}:latest" \
             ./movieflix-api
 
       - name: Iniciar PostgreSQL para o smoke test
@@ -50,7 +51,7 @@ jobs:
             -e DB_URL=jdbc:postgresql://db:5432/movieflix \
             -e DB_USER=movieflix \
             -e DB_PASSWORD=movieflix \
-            -p 8080:8080 "${IMAGE_NAME}:${{ github.sha }}"
+            -p 8080:8080 "${LOCAL_IMAGE}:${{ github.sha }}"
 
           for i in $(seq 1 30); do
             if curl --fail --silent --show-error http://localhost:8080/actuator/health; then
@@ -72,4 +73,8 @@ jobs:
 
       - name: Push da imagem para o Docker Hub
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: docker push --all-tags "$IMAGE_NAME"
+        run: |
+          docker tag "${LOCAL_IMAGE}:${{ github.sha }}" "${DOCKERHUB_IMAGE}:${{ github.sha }}"
+          docker tag "${LOCAL_IMAGE}:latest" "${DOCKERHUB_IMAGE}:latest"
+          docker push "${DOCKERHUB_IMAGE}:${{ github.sha }}"
+          docker push "${DOCKERHUB_IMAGE}:latest"
