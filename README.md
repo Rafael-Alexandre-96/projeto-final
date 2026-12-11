@@ -32,11 +32,9 @@ Configurar no GitHub Actions um workflow com as etapas:
 2. Teste simples (ex.: verificar se a aplicação sobe e responde na porta correta).
 3. Push da imagem para o Docker Hub.
 
-Modelo pronto: [github-actions/ci-cd.yml](github-actions/ci-cd.yml) (veja o [passo a passo](github-actions/README.md)).
-
 ## Dados (Data Lake, DW e Data Mart)
 
-Vocês vão simular o fluxo de dados da MovieFlix; recomendo utilizar uma API para buscar os dados (ex.: omdbapi.com).
+Vocês vão simular o fluxo de dados da MovieFlix.
 
 ### Data Lake (dados brutos)
 
