@@ -1,11 +1,75 @@
-# GitHub Actions – CI/CD Java
+# Pipeline CI/CD
 
-Workflow: Testes JUnit com Maven → build da imagem → smoke test em `/actuator/health` → push para o Docker Hub (só na `main`).
+Arquivo: `.github/workflows/ci-cd.yml`.
 
-## Como usar no seu repositório
+## Gatilhos
 
-1. No GitHub: **Settings > Secrets and variables > Actions**
-   - `DOCKERHUB_USER` = seu usuário do Docker Hub
-   - `DOCKERHUB_TOKEN` = Access Token criado em Docker Hub > Account settings > Personal access tokens
-2. Faça um push na `main` e acompanhe a aba **Actions**.
-3. **Settings > Branches**: exija o check `build-test-push` verde antes do merge.
+- `push` na branch `main`.
+- `pull_request` em qualquer branch.
+
+## Etapas
+
+```mermaid
+flowchart LR
+    Checkout[Checkout] --> Java[Java 21]
+    Java --> Tests[Testes Maven]
+    Tests --> Build[Build API e ETL]
+    Build --> Compose[Docker Compose]
+    Compose --> Smoke[Smoke test]
+    Smoke --> Login[Login Docker Hub]
+    Login --> Push[Push API e ETL]
+```
+
+### 1. Checkout e Java
+
+Configura Temurin Java 21 e Maven Cache.
+
+### 2. Testes
+
+Executa:
+
+```shell
+cd movieflix-api
+sh ./mvnw -B verify
+```
+
+### 3. Build das imagens
+
+Constrói localmente:
+
+- `movieflix-api:<sha>`
+- `movieflix-etl:<sha>`
+
+### 4. Projeto completo
+
+Executa `docker compose up -d --build --wait`, iniciando bancos, API, ETL, volumes e Nginx.
+
+### 5. Smoke test
+
+Valida:
+
+- Endpoint `/actuator/health` pela porta `8080`.
+- Container da API em execução.
+- Container do ETL em execução.
+
+Em caso de falha, os logs e o estado dos containers são exibidos.
+
+### 6. Docker Hub
+
+Somente em `push` para `main`, autentica e publica:
+
+- `${DOCKERHUB_USER}/movieflix-api`
+- `${DOCKERHUB_USER}/movieflix-etl`
+
+Cada imagem recebe tag pelo SHA do commit e `latest`.
+
+## Secrets
+
+Configure em **Settings → Secrets and variables → Actions**:
+
+| Secret | Uso |
+|---|---|
+| `DOCKERHUB_USER` | Usuário Docker Hub |
+| `DOCKERHUB_TOKEN` | Token de acesso Docker Hub |
+
+O login e o push não executam em Pull Requests.

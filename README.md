@@ -1,101 +1,98 @@
-# Projeto Final – MovieFlix Analytics
+# MovieFlix Analytics
 
-Vocês foram contratados como equipe de tecnologia da MovieFlix, uma startup fictícia de streaming de filmes.
+Plataforma de cadastro e avaliação de filmes, com API Spring Boot, proxy Nginx, banco operacional PostgreSQL, ETL em Python, Data Warehouse e Data Mart.
 
-A empresa deseja lançar uma plataforma simples de cadastro e avaliação de filmes, mas também precisa analisar os dados gerados pelos usuários para entender preferências, tendências e apoiar decisões de negócio.
+## Principais recursos
 
-O desafio da equipe é construir:
+- API REST em Java 21 e Spring Boot.
+- Banco PostgreSQL para dados da aplicação.
+- Nginx como proxy reverso na porta 8080.
+- Pipeline ETL periódico em Python.
+- Segundo PostgreSQL como Data Warehouse.
+- Visões SQL no Data Mart para análises de negócio.
+- Docker Compose para execução integrada.
+- GitHub Actions para testes, build e publicação no Docker Hub.
 
-- Uma aplicação web com Docker e publicada via pipeline de CI/CD.
-- Um fluxo de dados que simula Data Lake, Data Warehouse e Data Mart, com consultas que geram insights para a empresa.
+## Arquitetura resumida
 
-## Objetivos do Projeto
+```mermaid
+flowchart LR
+    User[Usuário] --> Nginx[Nginx :8080]
+    Nginx --> API[MovieFlix API :8080]
+    API --> PGApp[(PostgreSQL - movieflix)]
+    ETL[ETL Python] --> PGApp
+    ETL --> DataLake[(Data Lake - CSV)]
+    ETL --> PGDW[(PostgreSQL DW - movieflix_dw)]
+    PGDW --> Mart[Visões Data Mart]
+```
 
-- Compreender como funciona o ciclo de vida de uma aplicação em contêineres.
-- Aplicar conceitos de servidores, proxies e DNS.
-- Implementar um pipeline de CI/CD para build, teste e publicação de imagens Docker.
-- Simular um ecossistema de dados (Data Lake, DW e Data Mart).
-- Realizar consultas analíticas para apoiar decisões de negócio.
+## Quick Start
 
-## Aplicação Web
+Pré-requisitos:
 
-- Criar uma aplicação simples (sugestão: Java 21 + Spring Boot, como nas aulas; outras linguagens são aceitas) que permita **cadastrar filmes e avaliar com notas**.
-- A aplicação deve rodar no Docker.
-- Configurar o Nginx como proxy reverso para a aplicação.
-- Opcional: utilizar um domínio ou subdomínio (mesmo gratuito, ex.: DuckDNS).
+- Docker Desktop com Docker Compose.
+- Git.
 
-## Pipeline (CI/CD)
+```powershell
+docker compose up --build -d
+docker compose ps
+```
 
-Configurar no GitHub Actions um workflow com as etapas:
+Acesse:
 
-1. Build da imagem Docker.
-2. Teste simples (ex.: verificar se a aplicação sobe e responde na porta correta).
-3. Push da imagem para o Docker Hub.
+- Aplicação via Nginx: http://localhost:8080
+- Health check: http://localhost:8080/actuator/health
+- PostgreSQL da aplicação: `localhost:5001`
+- PostgreSQL do warehouse: `localhost:5000`
 
-## Dados (Data Lake, DW e Data Mart)
+Para encerrar:
 
-Vocês vão simular o fluxo de dados da MovieFlix.
+```powershell
+docker compose down -v
+```
 
-### Data Lake (dados brutos)
+## Containers
 
-Armazenar arquivos CSV com dados brutos, por exemplo:
+| Serviço | Tecnologia | Função |
+|---|---|---|
+| `app` | Java 21 / Spring Boot | API REST e conexão com dados operacionais |
+| `proxy` | Nginx | Proxy reverso público |
+| `db` | PostgreSQL 16 | Banco operacional `movieflix` |
+| `db-dw` | PostgreSQL 16 | Banco analítico `movieflix_dw` |
+| `python-elt` | Python 3.12 | Extração, Data Lake, transformação e carga |
 
-- `movies.csv` (informações sobre os filmes)
-- `users.csv` (informações sobre usuários)
-- `ratings.csv` (avaliações dos usuários nos filmes)
+## Dados
 
-Esses arquivos podem ficar em um diretório.
+Os CSVs do Data Lake ficam em `data-lake/`. O ETL executa periodicamente e transforma dados em dimensões e fatos dentro do schema `dw`. O `database/warehouse.sql` cria os schemas e views do Data Mart no schema `dm`.
 
-### Data Warehouse (dados tratados)
+Exemplos de consultas:
 
-Criar tabelas no PostgreSQL (ou outro banco) e carregar os CSVs do Data Lake nessas tabelas.
+```sql
+SELECT * FROM dm.ranking_top_five_movies;
+SELECT * FROM dm.ranking_top_one_genre;
+SELECT * FROM dm.rating_country;
+```
 
-### Data Mart (visões de negócio)
+## Pipeline CI/CD
 
-Criar visões/tabelas resumidas a partir do DW, por exemplo:
+O workflow `.github/workflows/ci-cd.yml` executa:
 
-- Top 10 filmes mais bem avaliados por gênero
-- Nota média por faixa etária dos usuários
-- Número de avaliações por país
+1. Checkout e configuração do Java 21.
+2. Testes Maven.
+3. Build das imagens API e ETL.
+4. Inicialização do projeto completo.
+5. Smoke test da API e validação dos containers.
+6. Push das imagens para o Docker Hub na branch `main`.
 
-### Consultas analíticas
+Secrets necessários no GitHub:
 
-Escrever queries SQL que respondam perguntas como:
+- `DOCKERHUB_USER`
+- `DOCKERHUB_TOKEN`
 
-- Quais os 5 filmes mais populares?
-- Qual gênero tem a melhor avaliação média?
-- Qual país assiste mais filmes?
+## Documentação detalhada
 
-## Entregáveis
-
-1. **Repositório GitHub** com:
-   - Código da aplicação
-   - Dockerfile
-   - Workflow do GitHub Actions
-   - Scripts de carga de dados (ETL simples CSV → PostgreSQL ou outro banco)
-   - README com explicação da arquitetura
-2. **Demonstração prática:**
-   - Pipeline rodando no GitHub Actions.
-   - Imagem publicada no Docker Hub.
-   - Aplicação acessível via Nginx/DNS.
-   - Consultas SQL ou dashboards mostrando resultados do Data Mart.
-
-## Trilha sugerida em Java
-
-A turma viu, aula a aula, cada peça do projeto em Java. Usem os exemplos das pastas de cada aula como ponto de partida:
-
-- Aplicação: Spring Boot (Web, Data JPA, PostgreSQL Driver, Actuator) – [extra-movieflix-compose](extra-movieflix-compose/).
-- Dockerfile multi-stage Maven → JRE – [Aula 1](../aula-01-docker/) e [Aula 2](../aula-02-servidores/).
-- Nginx como proxy reverso – [Aula 3](../aula-03-apache-nginx-proxy/); tudo junto no Docker Compose do material extra.
-- Domínio (opcional) – [Aula 4](../aula-04-dns/).
-- GitHub Actions: `mvn verify` (JUnit) → build → smoke test em `/actuator/health` → push – [Aula 5](../aula-05-ci-cd/).
-- Opcional: deploy em Azure Container Apps ou Cloud Run – [Aula 6](../aula-06-cloud/).
-- ETL em Java (records + JDBC) do Data Lake (CSV) para o PostgreSQL, Data Mart como VIEW – [Aula 7](../aula-07-arquitetura-de-dados/) e [Aula 8](../aula-08-dw-data-lake-data-mart/).
-
-## Prazo
-
-Os projetos serão aceitos até o dia **25 de dezembro de 2026 às 23:59**.
-
-O envio precisa ser feito via e-mail: raoni@srelabs.cloud
-
-Título: Seu nome completo + Projeto final
+- [Arquitetura](DOCS/ARQUITETURA.md)
+- [Instalação e execução](DOCS/EXECUCAO.md)
+- [API](DOCS/API.md)
+- [Arquitetura de dados](DOCS/DADOS.md)
+- [Pipeline CI/CD](DOCS/CICD.md)
