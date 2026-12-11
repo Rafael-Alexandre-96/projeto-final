@@ -26,7 +26,7 @@ jobs:
 
       - name: Executar testes
         working-directory: movieflix-api
-        run: ./mvnw -B verify
+        run: sh ./mvnw -B verify
 
       - name: Build da imagem Docker
         run: |
