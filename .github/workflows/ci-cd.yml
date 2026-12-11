@@ -1,0 +1,75 @@
+name: CI/CD - Build, Test and Docker Hub Push
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  IMAGE_NAME: ${{ secrets.DOCKERHUB_USER }}/movieflix-api
+
+jobs:
+  build-test-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: movieflix-api/pom.xml
+
+      - name: Executar testes
+        working-directory: movieflix-api
+        run: ./mvnw -B verify
+
+      - name: Build da imagem Docker
+        run: |
+          docker build \
+            -t "${IMAGE_NAME}:${{ github.sha }}" \
+            -t "${IMAGE_NAME}:latest" \
+            ./movieflix-api
+
+      - name: Iniciar PostgreSQL para o smoke test
+        run: |
+          docker run -d --name movieflix-db \
+            -e POSTGRES_DB=movieflix \
+            -e POSTGRES_USER=movieflix \
+            -e POSTGRES_PASSWORD=movieflix \
+            postgres:16
+
+      - name: Smoke test da aplicação
+        run: |
+          docker run -d --name movieflix-app \
+            --link movieflix-db:db \
+            -e DB_URL=jdbc:postgresql://db:5432/movieflix \
+            -e DB_USER=movieflix \
+            -e DB_PASSWORD=movieflix \
+            -p 8080:8080 "${IMAGE_NAME}:${{ github.sha }}"
+
+          for i in $(seq 1 30); do
+            if curl --fail --silent --show-error http://localhost:8080/actuator/health; then
+              echo "Aplicação respondendo na porta 8080"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          docker logs movieflix-app
+          exit 1
+
+      - name: Login no Docker Hub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USER }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push da imagem para o Docker Hub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker push --all-tags "$IMAGE_NAME"
