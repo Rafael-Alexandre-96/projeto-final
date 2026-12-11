@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: movieflix
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5001/movieflix}
+    username: ${DB_USER:movieflix}
+    password: ${DB_PASSWORD:movieflix}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
